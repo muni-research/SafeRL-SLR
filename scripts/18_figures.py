@@ -118,7 +118,7 @@ def fig_prisma():
     fs, fsh, fsb = 6.4, 7.0, 7.0                       # body, column headers, phase labels
     PADX, PADY, LS = 0.055, 0.05, 1.22                  # inner padding (in) and line spacing
     BAND, G0 = 0.20, 0.06                               # phase band width, gap band -> first box
-    MW, SW, GH, GC = 1.00, 1.20, 0.13, 0.15             # main/side widths, gap main->side, gap between columns
+    MW, SW, GH, GC = 1.00, 1.24, 0.12, 0.14             # main/side widths, gap main->side, gap between columns
     xA = BAND + G0; xB = xA + MW + GH; xC = xB + SW + GC; xD = xC + MW + GH
     W_used = xD + SW
     fig = plt.figure(figsize=(W, 9))
@@ -145,42 +145,60 @@ def fig_prisma():
         return (text.count("\n") + 1) * size * LS / 72 + 2 * PADY - size * (LS - 1) / 72
 
     nb = lambda s: s.replace("n = ", "n = ")
-    lab = {"EC1": "non-road domain", "EC2": "not RL", "EC3": "safety superficial", "EC4": "non-research item",
-           "EC5": "duplicate report", "EC6": "insufficient detail", "EC8": "thesis", "EC9": "review or survey",
-           "EC10": "RL used to test AVs", "EC11": "not in English"}
-    def reasons(rr):
-        return "\n".join(f"  {lab[k]}: {rr[k]}" for k in sorted(rr, key=lambda k: -rr[k]))
+    # exclusion reasons in the wording and codes of the eligibility criteria (Table 'tab:criteria'), 28 Nov 2026
+    lab = {"EC1": "Not a road-vehicle study (EC1)", "EC2": "Not reinforcement learning (EC2)",
+           "EC3": "Safety mentioned only superficially (EC3)", "EC4": "Editorial or non-research item (EC4)",
+           "EC5": "Duplicate report (EC5)", "EC6": "Insufficient methodological detail (EC6)",
+           "EC8": "Thesis or dissertation (EC8)", "EC9": "Review or survey (EC9)",
+           "EC10": "RL used only to test or validate AVs (EC10)", "EC11": "Not in English (EC11)"}
+    def reasons(rr, bg=None):
+        out = []
+        for k in sorted(rr, key=lambda k: -rr[k]):
+            out.append(f"\u2013 {lab[k]}: {rr[k]}")
+            if k == "EC1" and bg:
+                out.append(f"  of which {bg} non-road Safe RL studies kept as background literature")
+        return "\n".join(out)
     db = idf["records_by_database"]; d = idf["duplicates_detail"]
     names = {"SemanticScholar": "Semantic Scholar"}
     T = {  # (main text, side text) per row and column
         ("id", 0): (f"Records identified (n = {idf['records_supplied_corpus'] + idf['records_databases_total']})\n"
-                    f"Seed corpus (n = {idf['records_supplied_corpus']})\nDatabases (n = {idf['records_databases_total']}):\n"
-                    + "\n".join(f"{names.get(k, k)} {v}" for k, v in sorted(db.items(), key=lambda kv: -kv[1])),
-                    f"Records removed before screening:\nDuplicates (n = {idf['duplicates_removed_total']})\n"
-                    f"  within seed corpus: {d['within_supplied_corpus']}\n  across databases: {d['within_database_results']}\n"
-                    f"  already in seed corpus: {d['database_records_already_in_supplied_corpus']}\n"
-                    f"  found at screening: {d['found_manually_at_screening']}"),
-        ("id", 1): (f"Records identified (n = {om['records_identified']})\nBackward citations (n = {om['backward']})\n"
-                    f"Forward citations (n = {om['forward']})\nUpdate searches (n = {om['update_search']} and {om.get('update_search_2', 0)})",
-                    f"Records removed before screening:\nDuplicates (n = {om['duplicates_removed']}; "
-                    f"{om['duplicates_already_screened']} already screened)\nMarked ineligible by automation tool "
-                    f"(keyword filter, n = {om['removed_by_automation_keyword_filter']})"),
+                    f"\u2013 Seed corpus: {idf['records_supplied_corpus']}\n\u2013 Databases: {idf['records_databases_total']}\n"
+                    + "\n".join(f"   {names.get(k, k)}: {v}" for k, v in sorted(db.items(), key=lambda kv: -kv[1])),
+                    f"Records removed before screening\nDuplicate records (n = {idf['duplicates_removed_total']}):\n"
+                    f"\u2013 within the seed corpus: {d['within_supplied_corpus']}\n"
+                    f"\u2013 across database results: {d['within_database_results']}\n"
+                    f"\u2013 database records already in the seed corpus: {d['database_records_already_in_supplied_corpus']}\n"
+                    f"\u2013 identified manually during screening: {d['found_manually_at_screening']}"),
+        ("id", 1): (f"Records identified (n = {om['records_identified']})\nCitation searching:\n"
+                    f"\u2013 backward: {om['backward']}\n\u2013 forward: {om['forward']}\nUpdate searches:\n"
+                    f"\u2013 first: {om['update_search']}\n\u2013 second: {om.get('update_search_2', 0)}",
+                    f"Records removed before screening\n\u2013 Duplicate records: {om['duplicates_removed']}\n"
+                    f"  of which {om['duplicates_already_screened']} already screened in the database search\n"
+                    f"\u2013 Removed by automated keyword filter (no RL, safety or road-vehicle term): "
+                    f"{om['removed_by_automation_keyword_filter']}"),
         ("scr", 0): (f"Records screened\n(n = {scr['records_screened']})",
-                     f"Records excluded (n = {scr['records_excluded']})\nincl. {scr['of_which_background_pool_EC1']} to background pool\n"
-                     f"{reasons(scr['excluded_by_reason'])}"),
+                     f"Records excluded (n = {scr['records_excluded']})\n"
+                     f"{reasons(scr['excluded_by_reason'], scr['of_which_background_pool_EC1'])}"),
         ("scr", 1): (f"Records screened\n(n = {om['records_screened']})",
                      f"Records excluded (n = {om['records_excluded'] + om['duplicates_found_at_screening']})\n"
-                     f"incl. {om['of_which_background_pool_EC1']} to background pool and {om['duplicates_found_at_screening']} "
-                     f"duplicates found at screening\n{reasons(om['screening_excluded_by_reason'])}"),
+                     f"\u2013 Duplicates found during screening: {om['duplicates_found_at_screening']}\n"
+                     f"{reasons(om['screening_excluded_by_reason'], om['of_which_background_pool_EC1'])}"),
         ("ret", 0): (f"Reports sought for retrieval\n(n = {el['reports_sought_for_retrieval']})",
-                     f"Reports not retrieved\n(n = {el['not_retrieved']})"),
-        ("ret", 1): (f"Reports sought for retrieval\n(n = {om['reports_sought']})", f"Reports not retrieved\n(n = {om['not_retrieved']})"),
+                     f"Reports not retrieved\n(n = {el['not_retrieved']})\nFull text not accessible"),
+        ("ret", 1): (f"Reports sought for retrieval\n(n = {om['reports_sought']})",
+                     f"Reports not retrieved\n(n = {om['not_retrieved']})\nFull text not accessible"),
         ("ass", 0): (f"Reports assessed for eligibility\n(n = {el['fulltext_assessed']})",
                      f"Reports excluded (n = {el['fulltext_excluded']})\n{reasons(el['fulltext_excluded_by_reason'])}"),
         ("ass", 1): (f"Reports assessed for eligibility\n(n = {om['assessed']})",
                      f"Reports excluded (n = {om['excluded']})\n{reasons(om['fulltext_excluded_by_reason'])}"),
     }
-    T = {k: (wrap(nb(m), MW - 2 * PADX, fs), wrap(nb(s), SW - 2 * PADX, fs)) for k, (m, s) in T.items()}
+    import re as _re
+    glue = lambda t: _re.sub(r": (\d)", ":\u00a0\\1", t)   # keep 'label: n' on one line
+    T = {k: (wrap(nb(glue(m)), MW - 2 * PADX, fs), wrap(nb(glue(s)), SW - 2 * PADX, fs)) for k, (m, s) in T.items()}
+    for (m, s_) in T.values():                        # no line may be wider than its box (28 Nov 2026)
+        for txt, width in ((m, MW), (s_, SW)):
+            for line in txt.split("\n"):
+                assert tw(line, fs) <= width - 2 * PADX + 0.01, f"PRISMA text overflows its box: {line!r}"
     rows = ["id", "scr", "ret", "ass"]
     VG = 0.20                                            # vertical gap between rows (arrow length)
     HEAD = 0.30                                          # header bars
@@ -189,16 +207,13 @@ def fig_prisma():
     for r in rows:
         mh = max(height(T[(r, c)][0], fs) for c in (0, 1)); sh = max(height(T[(r, c)][1], fs) for c in (0, 1))
         rh = max(mh, sh); geo[r] = (y, rh, mh, sh); y -= rh + VG
-    t_bold = f"Studies included in review (n = {inc['studies']})\nReports of included studies (n = {inc['reports']})"
-    t_body = (f"Databases and seed corpus: {inc.get('studies_databases')} studies "
-              f"({el['fulltext_assessed'] - el['fulltext_excluded']} reports); citation and update searches: "
-              f"{inc.get('studies_other_methods')} studies ({om['assessed'] - om['excluded']} reports).\n"
-              f"Reports include linked conference, journal and preprint versions of the same study. "
-              f"All {inc['studies']} studies enter the qualitative and descriptive quantitative synthesis.")
+    # 28 Nov 2026 (authors): only the study count in the box. 6 Dec 2026 (authors): the box also gives the report
+    # count (studies with several linked reports), so that the flow arithmetic can be read from the figure
+    t_bold = f"Studies included in the review (n = {inc['studies']}; {inc['reports']} reports)"
+    t_body = ""
     IX0, IX1 = xA, xD + SW
-    t_body = wrap(nb(t_body), IX1 - IX0 - 2 * PADX, fs)
-    hb = (t_bold.count("\n") + 1) * 7.0 * LS / 72; hbody = height(t_body, fs) - 2 * PADY
-    ih = hb + 0.04 + hbody + 2 * PADY
+    hb = 7.0 * LS / 72
+    ih = max(hb + 2 * PADY + 0.04, 0.42)               # tall enough for the rotated 'Included' label
     yinc = y; ybot = yinc - ih
     H = -ybot + 0.02
     fig.set_size_inches(W, H)
@@ -233,7 +248,7 @@ def fig_prisma():
             top, rh, mh, sh = geo[r]
             mt = top - (rh - mh) / 2; st = top - (rh - sh) / 2       # centre main and side box in the row
             m, s = T[(r, c)]
-            rect(xm, mt, MW, mh); put(xm, mt, MW, mh, m, "center")
+            rect(xm, mt, MW, mh); put(xm, mt, MW, mh, m, "left" if r == "id" else "center")
             rect(xs, st, SW, sh); put(xs, st, SW, sh, s, "left")
             yc = top - rh / 2
             arr(xm + MW, yc, xs, yc)
@@ -242,10 +257,7 @@ def fig_prisma():
             prev_bottom = mt - mh
         arr(xm + MW / 2, prev_bottom, xm + MW / 2, yinc)
     rect(IX0, yinc, IX1 - IX0, ih, fc="#eef4fb")
-    ax.text((IX0 + IX1) / 2, yinc - PADY, nb(t_bold), ha="center", va="top", fontsize=7.0, weight="bold",
-            linespacing=LS, color=INK)
-    ax.text((IX0 + IX1) / 2, yinc - PADY - hb - 0.04, t_body, ha="center", va="top", fontsize=fs,
-            linespacing=LS, color=INK)
+    ax.text((IX0 + IX1) / 2, yinc - ih / 2, nb(t_bold), ha="center", va="center", fontsize=7.0, weight="bold", color=INK)
     save(fig, "fig01_prisma")
 
 
@@ -706,6 +718,183 @@ def fig_readiness_chain():
     save(fig, "fig11_readiness_chain")
 
 
+# ------------------------------------------------------------------------------------------------
+# Figure 12 (25 Nov 2026): the RL + safety-layer closed loop with its equations (Sects. 2 and 6)
+def ref(label):
+    """Number of a LaTeX label from the last compilation (manuscript/main.aux), so figure lettering follows the text."""
+    import re as _re
+    f = S.W / "manuscript" / "main.aux"
+    if not f.exists():                                 # fresh clone: compile manuscript/main.tex once to get the numbers
+        print("warning: manuscript/main.aux not found; equation numbers in figures show '?'")
+        return "?"
+    aux = f.read_text()
+    m = _re.search(r"\\newlabel\{" + _re.escape(label) + r"\}\{\{([^}]*)\}", aux)
+    return m.group(1) if m else "?"
+
+
+def fig_safety_loop():
+    fig = plt.figure(figsize=(FULL, 3.35))
+    ax = fig.add_axes([0, 0, 1, 1]); ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+    B = "#dbe9f6"; G = "#d9f0d3"; W_ = "#f0f0f0"; O = "#fde0c5"
+    # top row: environment -> perception -> policy -> safety layer -> (back to environment)
+    box(ax, 0.01, 0.70, 0.18, 0.24, "Environment\n$x_{k+1}=f(x_k,u_k)$\nother road users\n(unknown behavior)", fc=W_, wrap=False, fs=6.5)
+    box(ax, 0.23, 0.70, 0.17, 0.24, "Perception and\nestimation\n$\\hat x$, margin $\\hat q$\n(Eq. " + ref("eq:conformal") + ")", fc=W_, wrap=False, fs=6.5)
+    box(ax, 0.44, 0.70, 0.19, 0.24, "RL policy $\\pi_\\theta$\noutputs (i) $u_{\\mathrm{RL}}$,\n(ii) decision $g$, or\n(iii) parameters", fc=B, wrap=False, fs=6.5)
+    box(ax, 0.67, 0.60, 0.32, 0.36, "", fc=G, wrap=False, fs=6.3)
+    ax.text(0.83, 0.78, "Safety layer (iv)/(vi): CBF-CLF-QP\n"
+            "$\\min_{u,\\varepsilon}\\ \\|u-u_{\\mathrm{RL}}\\|^2+p\\,\\varepsilon^2$\n"
+            "s.t. $L_fh_j+L_gh_j\\,u\\geq-\\alpha_j(h_j)$ (or HOCBF)\n"
+            "$L_fV+L_gV\\,u\\leq-c_3V+\\varepsilon$\n"
+            "$u_{\\min}\\leq u\\leq u_{\\max}$", ha="center", va="center", fontsize=6.3, linespacing=1.6)
+    arrow(ax, 0.19, 0.82, 0.23, 0.82); arrow(ax, 0.40, 0.82, 0.44, 0.82); arrow(ax, 0.63, 0.82, 0.67, 0.82)
+    ax.text(0.415, 0.845, "$o_k$", ha="center", fontsize=6.3); ax.text(0.65, 0.845, "$u_{\\mathrm{RL}}$", ha="center", fontsize=6.3)
+    # executed input back to the environment
+    ax.plot([0.83, 0.83, 0.10, 0.10], [0.60, 0.55, 0.55, 0.70], color=INK, lw=0.7)
+    arrow(ax, 0.10, 0.56, 0.10, 0.70)
+    ax.text(0.47, 0.565, "executed input $u^\\star$ (closest safe input; Prop. " + ref("prop:closedform") + ", Eq. " + ref("eq:closedform") + " for one barrier)", ha="center", fontsize=6.3)
+    # runtime assurance branch
+    box(ax, 0.67, 0.36, 0.32, 0.14, "Runtime assurance (v): if monitor $m(x)=1$,\nswitch to backup $u_{\\mathrm{b}}(x)$ (Eq. " + ref("eq:simplex") + ")", fc=O, wrap=False, fs=6.3)
+    ax.plot([0.83, 0.83], [0.50, 0.55], color=INK, lw=0.7, ls=(0, (2, 1.5)))
+    # learning loop
+    box(ax, 0.01, 0.06, 0.30, 0.22, "Replay / rollouts store\n$(o_k,\\,u_{\\mathrm{RL},k},\\,r_k,\\,c_k,\\,\\iota_k)$\n$\\iota_k=\\mathbf{1}[u^\\star_k\\neq u_{\\mathrm{RL},k}]$", fc=W_, wrap=False, fs=6.3)
+    box(ax, 0.36, 0.06, 0.28, 0.22, "Constrained update (Eq. " + ref("eq:lagrangian") + ")\n$\\lambda\\leftarrow[\\lambda+\\eta_\\lambda(\\hat J_c-d)]_+$\nactor: $\\max\\ Q_r-\\lambda Q_c$", fc=B, wrap=False, fs=6.3)
+    box(ax, 0.69, 0.06, 0.30, 0.22, "Guarantee holds for every $\\theta$ (Remark " + ref("rem:roles") + ")\nif the model, barrier, feasibility\nand state margin are valid", fc=G, wrap=False, fs=6.3)
+    arrow(ax, 0.31, 0.17, 0.36, 0.17)
+    ax.plot([0.50, 0.50], [0.28, 0.66], color=INK, lw=0.7); arrow(ax, 0.50, 0.62, 0.50, 0.70)
+    ax.text(0.515, 0.42, "policy\nupdate", fontsize=6.3, va="center")
+    ax.plot([0.10, 0.10], [0.55, 0.28], color=GREY, lw=0.7, ls=(0, (2, 1.5)))
+    ax.text(0.115, 0.42, "transitions", fontsize=6.3, va="center", color=GREY)
+    ax.text(0.01, 0.32, "Learning (training only)", fontsize=6.5, weight="bold", color=GREY)
+    ax.text(0.01, 0.975, "Execution (every step)", fontsize=6.5, weight="bold", color=GREY)
+    save(fig, "fig12_safety_loop")
+
+
+# ------------------------------------------------------------------------------------------------
+# Figure 13 (25 Nov 2026): on-ramp merging as a HOCBF-CLF-QP (Sect. 7.4); panel b from the companion example
+def fig_merging():
+    import csv as _csv
+    fig = plt.figure(figsize=(FULL, 2.35))
+    a = fig.add_axes([0.0, 0.05, 0.53, 0.90]); a.set_xlim(0, 1); a.set_ylim(0, 1); a.axis("off")
+    # main lane and ramp
+    a.add_patch(Polygon([[0.0, 0.62], [1.0, 0.62], [1.0, 0.80], [0.0, 0.80]], closed=True, fc="#eeeeee", ec=INK, lw=0.6))
+    a.add_patch(Polygon([[0.05, 0.08], [0.17, 0.08], [0.66, 0.62], [0.52, 0.62]], closed=True, fc="#eeeeee", ec=INK, lw=0.6))
+    a.plot([0.59, 0.59], [0.55, 0.85], color=INK, lw=0.6, ls=(0, (3, 2)))
+    a.text(0.59, 0.87, "merge point $z=L$", ha="center", fontsize=6.3)
+    a.plot([0.12, 0.12], [0.58, 0.84], color=GREY, lw=0.6, ls=(0, (1, 1.5)))
+    a.text(0.12, 0.87, "$z=0$", ha="center", fontsize=6.3, color=GREY)
+    a.plot([0.08, 0.20], [0.20, 0.20], color=GREY, lw=0.6, ls=(0, (1, 1.5)))
+    a.text(0.21, 0.19, "$z=0$ (ramp)", fontsize=6.3, color=GREY, va="center")
+    def car(x, y, lab, fc, rot=0):
+        a.add_patch(FancyBboxPatch((x - 0.035, y - 0.025), 0.07, 0.05, boxstyle="round,pad=0.003", fc=fc, ec=INK, lw=0.5,
+                                   transform=matplotlib.transforms.Affine2D().rotate_deg_around(x, y, rot) + a.transData))
+        a.text(x, y - 0.075 if rot == 0 else y - 0.085, lab, ha="center", fontsize=6.3)
+    car(0.78, 0.71, "$j$ (ahead)", "#c6dbef"); car(0.30, 0.71, "$k$ (behind)", "#c6dbef")
+    car(0.40, 0.42, "ego $e$", "#fdae6b", rot=48)
+    a.annotate("", xy=(0.74, 0.92), xytext=(0.43, 0.92), arrowprops=dict(arrowstyle="<->", lw=0.6, color=INK))
+    a.text(0.585, 0.955, "$z_j-z_{\\mathrm{e}}\\geq\\Phi(z_{\\mathrm{e}})$", ha="center", fontsize=6.3)
+    a.text(0.62, 0.30, "$h_{\\mathrm{m}}=z_j-z_{\\mathrm{e}}-\\Phi(z_{\\mathrm{e}})$\n"
+           "$h'_{\\mathrm{m}}=z_{\\mathrm{e}}-z_k-\\Phi(z_k)$\n$\\Phi(z)=d_{\\mathrm{m}}\\,z/L$\n"
+           "both of relative degree 2:\nHOCBF rows, Eq. (" + ref("eq:mergehocbf") + ")", fontsize=6.3, va="center")
+    a.text(0.0, 0.99, "(a)", fontsize=7, weight="bold", va="top")
+    # panel b: barrier values from the companion example (trained policy, one episode)
+    b = fig.add_axes([0.62, 0.20, 0.36, 0.70])
+    f = S.W / "examples" / "merging_hocbf_clf_qp" / "trace_trained.csv"
+    rows = list(_csv.DictReader(open(f)))
+    for flt, ls, lab in ((1, "-", "with filter"), (0, (0, (3, 1.5)), "without filter")):
+        rr = [r for r in rows if int(r["filter"]) == flt]
+        t = [float(r["t"]) for r in rr]
+        b.plot(t, [float(r["h_m"]) for r in rr], color="#08519c", lw=0.9, ls=ls, label="$h_{\\mathrm{m}}$, " + lab)
+        if flt:
+            b.plot(t, [float(r["h_m_prime"]) for r in rr], color="#d94801", lw=0.9, label="$h'_{\\mathrm{m}}$, with filter")
+    b.axhline(0, color=INK, lw=0.5)
+    b.set_ylim(-20, max(40, b.get_ylim()[1])); b.set_xlabel("time (s)"); b.set_ylabel("barrier value (m)")
+    b.legend(frameon=False, fontsize=6.3, loc="upper right")
+    for sp in ("top", "right"):
+        b.spines[sp].set_visible(False)
+    b.text(-0.30, 1.08, "(b)", transform=b.transAxes, fontsize=7, weight="bold", va="top")
+    save(fig, "fig13_merging")
+
+
+# ------------------------------------------------------------------------------------------------
+# Figure (28 Nov 2026): kinematic bicycle model of Eq. (bicycle), Sect. 2.1. The geometry is computed from the model:
+# the instantaneous centre of rotation (ICR) is the intersection of the lines perpendicular to the two wheels, and the
+# velocity at the centre of gravity is perpendicular to ICR-CG, so the drawn slip angle equals
+# beta = arctan(l_r/(l_f+l_r) tan delta) (asserted below).
+def fig_bicycle():
+    from matplotlib.patches import Arc, Rectangle
+    import matplotlib.transforms as mt
+    lr, lf, psi, dl = 1.25, 1.45, np.deg2rad(18), np.deg2rad(40)
+    L = lr + lf
+    e = np.array([np.cos(psi), np.sin(psi)])                  # body axis
+    n_ = np.array([-np.sin(psi), np.cos(psi)])                # body normal (left)
+    cg = np.array([0.0, 0.0])
+    rear, front = cg - lr * e, cg + lf * e
+    ef = np.array([np.cos(psi + dl), np.sin(psi + dl)])       # front-wheel direction
+    nf = np.array([-np.sin(psi + dl), np.cos(psi + dl)])
+    s_, t_ = np.linalg.solve(np.column_stack([n_, -nf]), front - rear)
+    icr = rear + s_ * n_                                      # instantaneous centre of rotation
+    rv = cg - icr
+    vdir = np.array([rv[1], -rv[0]]) / np.linalg.norm(rv)
+    if vdir @ e < 0:
+        vdir = -vdir
+    beta = np.arctan2(vdir[1], vdir[0]) - psi
+    assert abs(beta - np.arctan(lr / L * np.tan(dl))) < 1e-9, "geometry inconsistent with Eq. (bicycle)"
+    assert abs(np.linalg.norm(rv) - lr / np.sin(beta)) < 1e-9
+    pts = np.array([rear, front, icr, cg + 1.3 * vdir, front + 1.0 * e, rear - 0.9 * n_ - 0.3 * e])
+    x0, y0 = pts.min(0) - [0.9, 0.35]; x1, y1 = pts.max(0) + [0.5, 0.3]
+    fig = plt.figure(figsize=(FULL, FULL * (y1 - y0) / (x1 - x0)))
+    ax = fig.add_axes([0.0, 0.0, 1.0, 1.0]); ax.set_aspect("equal"); ax.axis("off")
+    ax.set_xlim(x0, x1); ax.set_ylim(y0, y1)
+    # inertial frame
+    o = np.array([x0 + 0.15, y0 + 0.12])
+    for d, lab in (((1, 0), "$X$"), ((0, 1), "$Y$")):
+        ax.annotate("", xy=o + 0.9 * np.array(d), xytext=o, arrowprops=dict(arrowstyle="-|>", lw=0.7, color=INK, mutation_scale=7))
+        ax.text(*(o + 1.02 * np.array(d) + (0.0, -0.03 if d[0] else 0.06)), lab, fontsize=7, ha="center", va="center")
+    # perpendiculars to the ICR (drawn first, underneath)
+    for a in (rear, front, cg):
+        ax.plot(*np.array([a, icr]).T, color=GREY, lw=0.6, ls=(0, (1, 1.5)))
+    ax.plot(*icr, "o", ms=3.5, color=INK)
+    ax.text(icr[0] - 0.08, icr[1] + 0.05, "ICR", fontsize=6.5, ha="right")
+    m = icr + 0.55 * (cg - icr)
+    ax.text(m[0] + 0.08, m[1], "$R$", fontsize=7, color=GREY)
+    # body and wheels
+    ax.plot([rear[0], front[0]], [rear[1], front[1]], color=INK, lw=1.6, solid_capstyle="round")
+    def wheel(c, ang):
+        w, h = 0.62, 0.17
+        ax.add_patch(Rectangle((c[0] - w / 2, c[1] - h / 2), w, h, fc="#9ecae1", ec=INK, lw=0.7,
+                               transform=mt.Affine2D().rotate_around(c[0], c[1], ang) + ax.transData))
+    wheel(rear, psi); wheel(front, psi + dl)
+    ax.plot(*np.array([front, front + 1.0 * e]).T, color=GREY, lw=0.6, ls=(0, (3, 2)))   # body axis extended
+    ax.plot(*np.array([front, front + 0.85 * ef]).T, color=INK, lw=0.6)                    # front-wheel heading
+    ax.plot([rear[0], rear[0] + 1.0], [rear[1], rear[1]], color=GREY, lw=0.6, ls=(0, (3, 2)))  # parallel to X
+    # velocity at the CG
+    v_end = cg + 1.2 * vdir
+    ax.annotate("", xy=v_end, xytext=cg, arrowprops=dict(arrowstyle="-|>", lw=1.0, color="#d94801", mutation_scale=8))
+    ax.text(*(v_end + 0.08 * vdir + 0.05 * n_), "$v$", fontsize=7.5, color="#d94801")
+    ax.plot(*cg, "o", ms=4.5, color="#d94801", zorder=5)
+    c_lab = cg + 0.50 * n_ - 0.02 * e                          # between the radius line and the velocity arrow
+    ax.text(*c_lab, "CG\n$(p_x,p_y)$", fontsize=6.5, color="#d94801", ha="left", va="center", linespacing=1.1)
+    def angle(c, a0, a1, rad, lab, off, color=INK):
+        ax.add_patch(Arc(c, 2 * rad, 2 * rad, theta1=np.rad2deg(a0), theta2=np.rad2deg(a1), lw=0.6, color=color))
+        am = (a0 + a1) / 2
+        ax.text(c[0] + (rad + off) * np.cos(am), c[1] + (rad + off) * np.sin(am), lab, fontsize=7, ha="center", va="center", color=color)
+    angle(rear, 0, psi, 0.8, r"$\psi$", 0.12)
+    angle(front, psi, psi + dl, 0.62, r"$\delta$", 0.13)
+    angle(cg, psi, psi + beta, 0.75, r"$\beta$", 0.12, color="#d94801")
+    # lengths below the body
+    off = -0.45 * n_
+    for a, b, lab in ((rear, cg, "$l_r$"), (cg, front, "$l_f$")):
+        ax.annotate("", xy=b + off, xytext=a + off, arrowprops=dict(arrowstyle="<->", lw=0.6, color=INK, shrinkA=0, shrinkB=0))
+        ax.text(*((a + b) / 2 + off - 0.17 * n_), lab, fontsize=7, ha="center", va="center")
+    off2 = -0.85 * n_
+    ax.annotate("", xy=front + off2, xytext=rear + off2, arrowprops=dict(arrowstyle="<->", lw=0.6, color=GREY, shrinkA=0, shrinkB=0))
+    ax.text(*((rear + front) / 2 + off2 - 0.17 * n_), "$L=l_f+l_r$", fontsize=6.5, ha="center", va="center", color=GREY)
+    for a, reach in ((rear, off2), (cg, off), (front, off2)):   # extension lines for the dimensions
+        ax.plot(*np.array([a - 0.1 * n_, a + reach - 0.05 * n_]).T, color=GREY, lw=0.4)
+    save(fig, "fig14_bicycle", width=HALF * 1.45)
+
+
 if __name__ == "__main__":
     fig_prisma(); fig_taxonomy(); fig_architecture(); fig_mechanism_evidence(); fig_evolution()
     fig_applications(); fig_alg_mech(); fig_validation(); fig_gaps(); fig_roadmap(); fig_readiness_chain()
+    fig_safety_loop(); fig_merging(); fig_bicycle()

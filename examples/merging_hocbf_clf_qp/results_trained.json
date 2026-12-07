@@ -1,0 +1,36 @@
+{
+ "policy_theta": [
+  31.477,
+  1.774,
+  -2.527,
+  0.006
+ ],
+ "with_filter": {
+  "episodes": 200,
+  "filter": true,
+  "collision_rate": 0.0,
+  "success_rate": 1.0,
+  "mean_speed": 22.33,
+  "min_barrier": -0.652,
+  "episodes_with_negative_barrier": 8,
+  "intervention_rate": 0.704,
+  "infeasible_steps": 27,
+  "inadmissible_entries": 21,
+  "admissible_min_barrier": 0.007,
+  "admissible_infeasible_steps": 23
+ },
+ "without_filter": {
+  "episodes": 200,
+  "filter": false,
+  "collision_rate": 0.72,
+  "success_rate": 0.28,
+  "mean_speed": 26.95,
+  "min_barrier": -104.434,
+  "episodes_with_negative_barrier": 198,
+  "intervention_rate": 0.0,
+  "infeasible_steps": 0,
+  "inadmissible_entries": 21,
+  "admissible_min_barrier": -98.498,
+  "admissible_infeasible_steps": 0
+ }
+}
